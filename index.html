@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood Pulse: Smart Toggle 🔄</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* ⚪️ CORE THEME ⚪️ */
+        * { font-family: 'Sarabun', sans-serif !important; box-sizing: border-box; }
+        body { text-align: center; background: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        
+        .container { max-width: 900px; margin: auto; }
+        .card { 
+            background: white; padding: 20px; border-radius: 15px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; text-align: left; 
+        }
+        .card-center { text-align: center; max-width: 450px; margin: 20px auto; }
+        
+        h1, h2, h3 { color: #2c3e50; margin-top: 0; }
+        .text-muted { color: #7f8c8d; font-size: 0.9em; }
+
+        input, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        
+        /* Buttons */
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.2s; margin-top: 10px; border: 4px solid transparent; }
+        .btn:active { transform: scale(0.98); }
+        .btn-selected { transform: scale(0.95); box-shadow: inset 0 3px 10px rgba(0,0,0,0.2); filter: brightness(0.9); border-color: #333 !important; }
+
+        .btn-primary { background: #2196F3; color: white; }
+        .btn-success { background: #4CAF50; color: white; }
+        .btn-danger { background: #FF5252; color: white; }
+        .btn-outline { background: transparent; border: 2px solid #ddd; color: #666; }
+        .btn-speed { background: #FF9800; color: white; }
+        .btn-speed.rabbit { background: #9C27B0; }
+        
+        /* Grid Layouts */
+        .class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 15px; }
+        .class-card { background: #e3f2fd; padding: 20px; border-radius: 10px; cursor: pointer; transition: 0.2s; border: 2px solid transparent; text-align: center; }
+        .class-card:hover { border-color: #2196F3; transform: translateY(-3px); }
+        
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 10px 0; }
+        .stat-box { background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; }
+        .big-num { font-size: 2.5em; font-weight: bold; display: block; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+        /* Graph & Chat */
+        .chart-wrapper { margin-top: 20px; padding: 15px; background: #fcfcfc; border-radius: 10px; border: 1px solid #eee; }
+        .chart-container { position: relative; height: 250px; }
+        .checkbox-group { display: flex; gap: 15px; justify-content: center; margin-bottom: 10px; font-size: 0.9em; }
+        
+        .chat-box {
+            height: 200px; overflow-y: auto; background: #f8f9fa; 
+            border: 1px solid #eee; border-radius: 10px; padding: 15px; margin-top: 20px;
+        }
+        .chat-msg {
+            background: white; padding: 10px; border-radius: 8px; 
+            margin-bottom: 10px; border-left: 4px solid #2196F3;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); font-size: 0.95em;
+        }
+        .chat-time { font-size: 0.8em; color: #999; margin-right: 5px; }
+
+        /* Modal & Alert */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center;
+            z-index: 1000; backdrop-filter: blur(5px);
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7); border-color: #FF5252; background: #fff0f0; }
+            70% { box-shadow: 0 0 20px 10px rgba(255, 82, 82, 0); border-color: #FF5252; background: #ffe5e5; }
+            100% { box-shadow: 0 0 0 0 rgba(255, 82, 82, 0); border-color: #FF5252; background: #fff0f0; }
+        }
+        .danger-alert { animation: pulse-red 1.5s infinite; border: 2px solid #FF5252 !important; }
+        .alert-banner {
+            background: #FF5252; color: white; padding: 15px; border-radius: 8px; 
+            text-align: center; font-weight: bold; margin-bottom: 15px; display: none; font-size: 1.2em;
+        }
+
+        .hidden { display: none !important; }
+        .navbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 0 10px; }
+        .nav-brand { font-size: 1.5em; font-weight: bold; color: #2196F3; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div class="navbar hidden" id="navbar">
+            <div class="nav-brand" onclick="showDashboard()">Mood Pulse 🚀</div>
+            <div>
+                <span id="user-email" class="text-muted" style="margin-right: 10px;"></span>
+                <button onclick="logout()" class="btn btn-outline" style="width: auto; padding: 5px 15px; font-size: 14px; margin-top:0;">Log out</button>
+            </div>
+        </div>
+
+        <div id="auth-screen" class="card card-center">
+            <h1>เข้าสู่ระบบอาจารย์</h1>
+            <p class="text-muted">สำหรับจัดการรายวิชาและดูสถิติ</p>
+            <input type="email" id="email" placeholder="อีเมล (ต้องมี @ และ .com)">
+            <input type="password" id="password" placeholder="รหัสผ่าน">
+            <button onclick="login()" class="btn btn-primary">เข้าสู่ระบบ</button>
+            <button onclick="register()" class="btn btn-outline">สมัครสมาชิกใหม่</button>
+            <hr style="margin:20px 0; border:0; border-top:1px dashed #ddd;">
+            <button onclick="showStudentMode()" class="btn" style="background: #FF9800; color: white;">🎓 เข้าใช้งานแบบนักเรียน</button>
+        </div>
+
+        <div id="student-join-screen" class="card card-center hidden">
+            <h1>นักเรียน</h1>
+            <input type="text" id="s-name" placeholder="ชื่อเล่นของคุณ">
+            <input type="text" id="s-code" placeholder="รหัสห้องเรียน (6 หลัก)">
+            <button onclick="studentJoin()" class="btn btn-success">เข้าห้องเรียน</button>
+            <button onclick="location.reload()" class="btn btn-outline">กลับ</button>
+        </div>
+
+        <div id="student-dashboard" class="card card-center hidden">
+            <h2 id="s-room-name">ห้อง: -</h2>
+            <p class="text-muted">สวัสดี <span id="s-user-name">...</span></p>
+            <p style="margin-bottom: 5px; font-weight: bold;">ความเข้าใจ:</p>
+            <div style="display: grid; gap: 10px;">
+                <button id="btn-understand" onclick="vote('understand')" class="btn btn-success">🟢 เข้าใจ / ทัน</button>
+                <button id="btn-confused" onclick="vote('confused')" class="btn btn-danger">🔴 งง / ไม่ทัน</button>
+            </div>
+            <hr style="margin:20px 0; border:0; border-top:1px dashed #ddd;">
+            <p style="margin-bottom: 5px; font-weight: bold;">จังหวะการสอน (กดซ้ำเพื่อยกเลิก):</p>
+            <div class="grid-2">
+                <button id="btn-slow" onclick="voteSpeed('slow')" class="btn btn-speed">🐢 เร็วไป (ขอช้า)</button>
+                <button id="btn-fast" onclick="voteSpeed('fast')" class="btn btn-speed rabbit">🐇 ช้าไป (ขอเร็ว)</button>
+            </div>
+            <hr style="margin:20px 0; border:0; border-top:1px dashed #ddd;">
+            <p style="margin-bottom: 5px; font-weight: bold;">💬 ส่งข้อความถึงครู (ไม่ระบุชื่อ):</p>
+            <textarea id="s-comment" rows="2" placeholder="พิมพ์ข้อความ..."></textarea>
+            <button onclick="sendComment()" class="btn btn-primary" style="margin-top:5px;">ส่งข้อความ 🚀</button>
+        </div>
+
+        <div id="teacher-dashboard" class="hidden">
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>📚 วิชาของฉัน</h2>
+                    <button onclick="createClass()" class="btn btn-primary" style="width: auto; margin:0;">+ เพิ่มวิชา</button>
+                </div>
+                <div id="class-list" class="class-grid"></div>
+            </div>
+        </div>
+
+        <div id="class-detail" class="hidden">
+            <button onclick="showDashboard()" class="btn btn-outline" style="width: auto; margin-bottom: 10px;">← กลับหน้าวิชา</button>
+            
+            <div class="card">
+                <h2 id="detail-class-name">...</h2>
+                <div style="background: #e3f2fd; padding: 15px; border-radius: 10px; border: 1px solid #2196F3; margin-bottom: 15px;">
+                    <p style="margin:0; font-size: 0.9em;">🔔 <b>วิธีใช้งานแจ้งเตือน:</b> กดปุ่มด้านล่าง และกด <b>Allow (อนุญาต)</b> ที่มุมจอ</p>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button onclick="requestNotification()" class="btn btn-outline" style="background:white; margin:0;">🔔 เปิดใช้งาน</button>
+                        <button onclick="testNotification()" class="btn btn-outline" style="background:white; margin:0; border-color:#FF9800; color:#FF9800;">🔊 ทดสอบเสียง</button>
+                    </div>
+                </div>
+                <button onclick="startNewSession()" class="btn btn-success">🔴 เริ่มสอนคาบใหม่ (Start Live)</button>
+            </div>
+
+            <div class="card">
+                <h3>📈 แนวโน้มพัฒนาการ (Trend Analysis)</h3>
+                <div class="chart-container"><canvas id="trendChart"></canvas></div>
+                <p class="text-center text-muted">กราฟแสดง % ความเข้าใจเฉลี่ยของแต่ละคาบ</p>
+            </div>
+
+            <div class="card">
+                <h3>🕰️ ประวัติการสอน (กดเพื่อดูกราฟ)</h3>
+                <div id="session-history-list"></div>
+            </div>
+        </div>
+
+        <div id="live-session" class="hidden">
+            
+            <div id="alert-banner" class="alert-banner">
+                ⚠️ แจ้งเตือน: นักเรียนงงเกินกำหนดแล้ว!
+            </div>
+
+            <div class="card" style="background:#fff3e0; border:1px solid #FF9800;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-weight:bold; color:#E65100;">⚙️ ตั้งค่าการแจ้งเตือน:</span>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span>แจ้งเตือนเมื่อ <b>งง</b> เกิน:</span>
+                        <input id="alert-threshold" type="number" value="10" style="width:60px; text-align:center; padding:5px; margin:0;">
+                        <span>%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" id="live-status-card" style="border-top: 5px solid #2196F3;">
+                <div style="display: flex; justify-content: space-between;">
+                    <h2 style="color: #333;">🔴 LIVE MONITOR</h2>
+                    <div style="text-align: right;">
+                        <span style="font-size: 0.9em; color: #666;">รหัสห้อง:</span><br>
+                        <span id="live-code" style="font-size: 2.5em; font-weight: bold; color: #333;">...</span>
+                    </div>
+                </div>
+                <p class="text-center text-muted">นักเรียนออนไลน์: <span id="live-users" style="font-weight:bold;">0</span> คน</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="card chart-wrapper">
+                    <h3 style="text-align: center; font-size: 1.2em;">📈 ระดับความเข้าใจ</h3>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" checked onchange="toggleDataset(moodChart, 0)"> 🟢 เข้าใจ</label>
+                        <label><input type="checkbox" checked onchange="toggleDataset(moodChart, 1)"> 🔴 งง</label>
+                    </div>
+                    <div class="chart-container"><canvas id="moodChart"></canvas></div>
+                    <div class="stat-grid">
+                        <div class="stat-box" style="color: #4CAF50;"><span>เข้าใจ</span><span id="live-ok" class="big-num">0</span></div>
+                        <div class="stat-box" style="color: #FF5252;"><span>งง/ไม่ทัน</span><span id="live-confused" class="big-num">0</span></div>
+                    </div>
+                </div>
+
+                <div class="card chart-wrapper">
+                    <h3 style="text-align: center; font-size: 1.2em;">⏱️ จังหวะการสอน</h3>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" checked onchange="toggleDataset(speedChart, 0)"> 🐢 เร็วไป</label>
+                        <label><input type="checkbox" checked onchange="toggleDataset(speedChart, 1)"> 🐇 ช้าไป</label>
+                    </div>
+                    <div class="chart-container"><canvas id="speedChart"></canvas></div>
+                    <div class="stat-grid">
+                        <div class="stat-box" style="color: #FF9800;"><span>🐢 เร็วไป</span><span id="live-slow" class="big-num">0</span></div>
+                        <div class="stat-box" style="color: #9C27B0;"><span>🐇 ช้าไป</span><span id="live-fast" class="big-num">0</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>💬 ข้อความจากนักเรียน</h3>
+                <div id="live-chat-box" class="chat-box"></div>
+            </div>
+
+            <button onclick="endSession()" class="btn btn-danger">🏁 จบคาบ / บันทึกผล</button>
+        </div>
+
+        <div id="history-modal" class="modal-overlay hidden">
+            <div class="card" style="width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto;">
+                <div style="display:flex; justify-content:space-between;">
+                    <h2>📊 สรุปผลย้อนหลัง</h2>
+                    <button onclick="closeHistoryModal()" style="border:none; background:none; font-size:1.5em; cursor:pointer;">&times;</button>
+                </div>
+                <h3 id="hist-date" style="color:#666; margin-bottom:20px;">...</h3>
+                <div class="chart-container" style="height:250px;"><canvas id="histChart"></canvas></div>
+                <div class="stat-grid">
+                    <div class="stat-box">🟢 เข้าใจ <br><b id="hist-ok">0</b></div>
+                    <div class="stat-box">🔴 งง <br><b id="hist-confused">0</b></div>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat-box">🐢 เร็วไป <br><b id="hist-slow">0</b></div>
+                    <div class="stat-box">🐇 ช้าไป <br><b id="hist-fast">0</b></div>
+                </div>
+                <button onclick="closeHistoryModal()" class="btn btn-outline" style="margin-top:20px;">ปิด</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getDatabase, ref, set, push, onValue, get, update, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBcuoq4ChtGIDiqFJ46kl-6NrddaFcAwEY",
+            authDomain: "mood-pulse.firebaseapp.com",
+            databaseURL: "https://mood-pulse-default-rtdb.firebaseio.com",
+            projectId: "mood-pulse",
+            storageBucket: "mood-pulse.firebasestorage.app",
+            messagingSenderId: "691811787340",
+            appId: "1:691811787340:web:5f49ac2dd37595489c8ae9",
+            measurementId: "G-VVGZP82P2E"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        let currentUser = null;
+        let currentClassId = null;
+        let currentSessionId = null;
+        let isSessionActive = false;
+        
+        window.moodChart = null;
+        window.speedChart = null;
+        window.trendChart = null;
+        window.histChart = null;
+        
+        let lastAlertTime = 0; 
+
+        // --- NOTIFICATION & SOUND ---
+        function playBeep() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = "sine";
+            osc.frequency.value = 880;
+            gain.gain.value = 0.1;
+            osc.start();
+            setTimeout(() => osc.stop(), 200);
+        }
+
+        window.requestNotification = () => {
+            if (!("Notification" in window)) return alert("Browser ไม่รองรับ");
+            Notification.requestPermission().then(permission => {
+                if (permission === "granted") new Notification("Mood Pulse 🚀", { body: "พร้อมแจ้งเตือนแล้วครับ!", silent: true });
+                else alert("ถูกบล็อก! กรุณากดรูปกุญแจ 🔒 ที่ช่อง URL แล้วกด Reset Permission");
+            });
+        }
+
+        window.testNotification = () => {
+            if (Notification.permission === "granted") {
+                playBeep();
+                new Notification("🔊 ทดสอบแจ้งเตือน", { body: "ทดสอบความเร็ว! (Instant Alert)", silent: true });
+            } else {
+                alert("ต้องกดปุ่ม 'เปิดใช้งาน' ก่อนครับ");
+            }
+        }
+
+        // --- AUTH ---
+        window.login = () => {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            signInWithEmailAndPassword(auth, e, p).catch(err => alert(err.message));
+        }
+        window.register = () => {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            createUserWithEmailAndPassword(auth, e, p).then(() => alert("สมัครสำเร็จ!")).catch(err => alert(err.message));
+        }
+        window.logout = () => signOut(auth).then(() => location.reload());
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('user-email').innerText = user.email;
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('navbar').classList.remove('hidden');
+                showDashboard();
+            }
+        });
+
+        window.showDashboard = () => { hideAll(); document.getElementById('teacher-dashboard').classList.remove('hidden'); loadClasses(); }
+        window.showStudentMode = () => { hideAll(); document.getElementById('student-join-screen').classList.remove('hidden'); }
+        function hideAll() {
+            ['auth-screen', 'student-join-screen', 'student-dashboard', 'teacher-dashboard', 'class-detail', 'live-session']
+            .forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        }
+
+        // --- TEACHER ---
+        window.createClass = () => {
+            const name = prompt("ชื่อวิชา:");
+            if (name) push(ref(db, `users/${currentUser.uid}/classes`), { name: name, createdAt: Date.now() });
+        }
+        function loadClasses() {
+            const list = document.getElementById('class-list');
+            list.innerHTML = '...';
+            onValue(ref(db, `users/${currentUser.uid}/classes`), (snapshot) => {
+                list.innerHTML = '';
+                const classes = snapshot.val();
+                if (!classes) { list.innerHTML = '<p class="text-muted">ยังไม่มีวิชา</p>'; return; }
+                Object.keys(classes).forEach(key => {
+                    const div = document.createElement('div');
+                    div.className = 'class-card';
+                    div.innerHTML = `<h3>${classes[key].name}</h3>`;
+                    div.onclick = () => openClassDetail(key, classes[key].name);
+                    list.appendChild(div);
+                });
+            });
+        }
+        
+        window.openClassDetail = (cid, cname) => {
+            currentClassId = cid;
+            hideAll();
+            document.getElementById('class-detail').classList.remove('hidden');
+            document.getElementById('detail-class-name').innerText = cname;
+            loadSessions(cid);
+        }
+
+        // --- HISTORY ---
+        function loadSessions(cid) {
+            onValue(ref(db, `users/${currentUser.uid}/classes/${cid}/sessions`), (snapshot) => {
+                const sessions = snapshot.val() || {};
+                const list = document.getElementById('session-history-list');
+                list.innerHTML = '';
+                const labels = [];
+                const dataPoints = [];
+                const sortedSessions = Object.values(sessions).sort((a,b) => a.timestamp - b.timestamp);
+
+                sortedSessions.forEach((s, index) => {
+                    const stats = s.stats || { understand: 0, confused: 0, slow: 0, fast: 0 };
+                    const ok = stats.understand || 0;
+                    const total = ok + (stats.confused || 0);
+                    const pct = total === 0 ? 0 : Math.round((ok/total)*100);
+                    const date = new Date(s.timestamp).toLocaleDateString('th-TH');
+                    const time = new Date(s.timestamp).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'});
+
+                    labels.push(`คาบ ${index + 1}`);
+                    dataPoints.push(pct);
+
+                    const div = document.createElement('div');
+                    div.style = "padding:15px; border-bottom:1px solid #eee; cursor:pointer; display:flex; justify-content:space-between;";
+                    div.innerHTML = `<span>📅 ${date} (${time})</span> <span style="color:#4CAF50; font-weight:bold;">✅ ${pct}%</span>`;
+                    div.onclick = () => viewHistoryDetail(s);
+                    list.prepend(div);
+                });
+                renderTrendChart(labels, dataPoints);
+            });
+        }
+
+        function renderTrendChart(labels, data) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            if (window.trendChart) window.trendChart.destroy();
+            window.trendChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: labels, datasets: [{ label: '% ความเข้าใจ', data: data, borderColor: '#2196F3', backgroundColor: 'rgba(33, 150, 243, 0.2)', fill: true, tension: 0.3 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+            });
+        }
+
+        window.viewHistoryDetail = (session) => {
+            const stats = session.stats || { understand: 0, confused: 0, slow: 0, fast: 0 };
+            document.getElementById('hist-date').innerText = new Date(session.timestamp).toLocaleString('th-TH');
+            document.getElementById('hist-ok').innerText = stats.understand || 0;
+            document.getElementById('hist-confused').innerText = stats.confused || 0;
+            document.getElementById('hist-slow').innerText = stats.slow || 0;
+            document.getElementById('hist-fast').innerText = stats.fast || 0;
+
+            const ctx = document.getElementById('histChart').getContext('2d');
+            if (window.histChart) window.histChart.destroy();
+            window.histChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: ['เข้าใจ', 'งง', 'เร็วไป', 'ช้าไป'], datasets: [{ label: 'จำนวนคน', data: [stats.understand, stats.confused, stats.slow, stats.fast], backgroundColor: ['#4CAF50', '#FF5252', '#FF9800', '#9C27B0'] }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+        window.closeHistoryModal = () => document.getElementById('history-modal').classList.add('hidden');
+
+        // --- LIVE SESSION ---
+        window.startNewSession = () => {
+            const code = Math.floor(100000 + Math.random() * 900000).toString();
+            const newSessionRef = push(ref(db, `users/${currentUser.uid}/classes/${currentClassId}/sessions`));
+            currentSessionId = newSessionRef.key;
+            
+            isSessionActive = true; 
+            
+            set(newSessionRef, { timestamp: Date.now(), code: code, status: 'active', stats: { understand: 0, confused: 0, slow: 0, fast: 0 } });
+            set(ref(db, `active_codes/${code}`), { teacherId: currentUser.uid, classId: currentClassId, sessionId: currentSessionId });
+            
+            hideAll();
+            document.getElementById('live-session').classList.remove('hidden');
+            document.getElementById('live-code').innerText = code;
+            
+            initCharts();
+            listenToLiveSession(currentUser.uid, currentClassId, currentSessionId);
+        }
+
+        function initCharts() {
+            const ctxMood = document.getElementById('moodChart').getContext('2d');
+            if (window.moodChart) window.moodChart.destroy();
+            window.moodChart = new Chart(ctxMood, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'เข้าใจ', data: [], borderColor: '#4CAF50', fill: false }, { label: 'งง', data: [], borderColor: '#FF5252', fill: false }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 }, x: { display: true } } }
+            });
+
+            const ctxSpeed = document.getElementById('speedChart').getContext('2d');
+            if (window.speedChart) window.speedChart.destroy();
+            window.speedChart = new Chart(ctxSpeed, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'เร็วไป', data: [], borderColor: '#FF9800', fill: false }, { label: 'ช้าไป', data: [], borderColor: '#9C27B0', fill: false }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 }, x: { display: true } } }
+            });
+        }
+
+        window.toggleDataset = (chart, index) => {
+            chart.getDatasetMeta(index).hidden = chart.getDatasetMeta(index).hidden === null ? !chart.data.datasets[index].hidden : null;
+            chart.update();
+        }
+
+        function listenToLiveSession(tid, cid, sid) {
+            onValue(ref(db, `users/${tid}/classes/${cid}/sessions/${sid}`), (snapshot) => {
+                const data = snapshot.val() || {};
+                const votes = data.votes || {};
+                const speeds = data.speeds || {};
+                const comments = data.comments || {};
+
+                let ok = 0, confused = 0, slow = 0, fast = 0;
+                Object.values(votes).forEach(v => { if (v.val === 'understand') ok++; if (v.val === 'confused') confused++; });
+                Object.values(speeds).forEach(s => { if (s.val === 'slow') slow++; if (s.val === 'fast') fast++; });
+
+                const totalUsers = Math.max(Object.keys(votes).length, Object.keys(speeds).length);
+                const totalMood = ok + confused;
+                const totalSpeed = slow + fast;
+
+                document.getElementById('live-ok').innerText = ok;
+                document.getElementById('live-confused').innerText = confused;
+                document.getElementById('live-slow').innerText = slow;
+                document.getElementById('live-fast').innerText = fast;
+                document.getElementById('live-users').innerText = totalUsers;
+
+                // 🚨 ALERT SYSTEM
+                if (isSessionActive) {
+                    const confusedPercent = totalUsers > 0 ? (confused / totalUsers) * 100 : 0;
+                    const alertThreshold = parseInt(document.getElementById('alert-threshold').value) || 10;
+                    const nowTime = Date.now();
+                    const statusCard = document.getElementById('live-status-card');
+                    const alertBanner = document.getElementById('alert-banner');
+
+                    if (confusedPercent > alertThreshold) {
+                        statusCard.classList.add('danger-alert');
+                        alertBanner.innerHTML = `⚠️ แจ้งเตือน: นักเรียนงง ${Math.round(confusedPercent)}% แล้ว! (เกินกำหนด ${alertThreshold}%)`;
+                        alertBanner.style.display = 'block';
+
+                        if (nowTime - lastAlertTime > 5000) { 
+                            if (Notification.permission === "granted") {
+                                playBeep();
+                                new Notification("⚠️ แจ้งเตือนด่วน!", { 
+                                    body: `นักเรียนงง ${Math.round(confusedPercent)}% แล้ว!`, 
+                                    silent: true 
+                                });
+                            }
+                            lastAlertTime = nowTime;
+                        }
+                    } else {
+                        statusCard.classList.remove('danger-alert');
+                        alertBanner.style.display = 'none';
+                    }
+                }
+
+                // Update Charts
+                const timeLabel = new Date().toLocaleTimeString('th-TH');
+                if(window.moodChart) addDataToChart(window.moodChart, timeLabel, [totalMood ? Math.round((ok/totalMood)*100) : 0, totalMood ? Math.round((confused/totalMood)*100) : 0]);
+                if(window.speedChart) addDataToChart(window.speedChart, timeLabel, [totalSpeed ? Math.round((slow/totalSpeed)*100) : 0, totalSpeed ? Math.round((fast/totalSpeed)*100) : 0]);
+
+                // Update Chat
+                const chatBox = document.getElementById('live-chat-box');
+                const sortedComments = Object.values(comments).sort((a,b) => b.timestamp - a.timestamp);
+                chatBox.innerHTML = '';
+                if(sortedComments.length === 0) chatBox.innerHTML = '<p class="text-center text-muted">ยังไม่มีข้อความ</p>';
+                sortedComments.forEach(c => {
+                    const t = new Date(c.timestamp).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'});
+                    chatBox.innerHTML += `<div class="chat-msg"><div>${c.text}</div><div class="chat-time" style="text-align:right">${t}</div></div>`;
+                });
+
+                update(ref(db, `users/${tid}/classes/${cid}/sessions/${sid}/stats`), { understand: ok, confused: confused, slow: slow, fast: fast });
+            });
+        }
+
+        function addDataToChart(chart, label, dataArray) {
+            chart.data.labels.push(label);
+            chart.data.datasets.forEach((dataset, i) => dataset.data.push(dataArray[i]));
+            if(chart.data.labels.length > 20) {
+                chart.data.labels.shift();
+                chart.data.datasets.forEach(d => d.data.shift());
+            }
+            chart.update();
+        }
+
+        window.endSession = () => {
+            if (confirm("จบคาบเรียน?")) {
+                isSessionActive = false; 
+                const code = document.getElementById('live-code').innerText;
+                set(ref(db, `active_codes/${code}`), null);
+                update(ref(db, `users/${currentUser.uid}/classes/${currentClassId}/sessions/${currentSessionId}`), { status: 'finished' });
+                showDashboard();
+            }
+        }
+
+        // --- STUDENT ---
+        window.studentJoin = () => {
+            const code = document.getElementById('s-code').value.trim();
+            const name = document.getElementById('s-name').value.trim();
+            if (!code || !name) return alert("กรุณากรอกข้อมูล");
+            get(ref(db, `active_codes/${code}`)).then(snapshot => {
+                if (snapshot.exists()) {
+                    window.studentSessionData = { ...snapshot.val(), studentName: name };
+                    document.getElementById('student-join-screen').classList.add('hidden');
+                    document.getElementById('student-dashboard').classList.remove('hidden');
+                    document.getElementById('s-user-name').innerText = name;
+                    document.getElementById('s-room-name').innerText = "ONLINE";
+                } else { alert("ไม่พบห้องเรียน"); }
+            });
+        }
+        
+        // VOTE (MOOD): Standard Select (No Toggle)
+        window.vote = (val) => {
+            if (!window.studentSessionData) return;
+            const { teacherId, classId, sessionId, studentName } = window.studentSessionData;
+            let sid = localStorage.getItem('mp_student_id');
+            if(!sid) { sid = 'std_' + Date.now(); localStorage.setItem('mp_student_id', sid); }
+            
+            set(ref(db, `users/${teacherId}/classes/${classId}/sessions/${sessionId}/votes/${sid}`), { val: val, name: studentName, timestamp: Date.now() });
+            
+            if(navigator.vibrate) navigator.vibrate(50);
+            document.getElementById('btn-understand').classList.remove('btn-selected');
+            document.getElementById('btn-confused').classList.remove('btn-selected');
+            document.getElementById(val === 'understand' ? 'btn-understand' : 'btn-confused').classList.add('btn-selected');
+        }
+
+        // VOTE (SPEED): Toggle ON/OFF ✅
+        window.voteSpeed = (val) => {
+            if (!window.studentSessionData) return;
+            const { teacherId, classId, sessionId, studentName } = window.studentSessionData;
+            let sid = localStorage.getItem('mp_student_id');
+            if(!sid) { sid = 'std_' + Date.now(); localStorage.setItem('mp_student_id', sid); }
+
+            const btnId = val === 'slow' ? 'btn-slow' : 'btn-fast';
+            const btn = document.getElementById(btnId);
+
+            // เช็คว่าปุ่มนั้นถูกเลือกอยู่แล้วหรือไม่
+            if (btn.classList.contains('btn-selected')) {
+                // ถ้าเลือกอยู่แล้ว -> เอาออก (Unvote)
+                remove(ref(db, `users/${teacherId}/classes/${classId}/sessions/${sessionId}/speeds/${sid}`));
+                
+                btn.classList.remove('btn-selected');
+                // สั่น 2 ทีให้รู้ว่าเอาออก
+                if(navigator.vibrate) navigator.vibrate([50, 50, 50]); 
+            } else {
+                // ถ้ายังไม่เลือก -> เลือกใหม่
+                set(ref(db, `users/${teacherId}/classes/${classId}/sessions/${sessionId}/speeds/${sid}`), { val: val, name: studentName, timestamp: Date.now() });
+                
+                // ล้างค่าเก่าและใส่ค่าใหม่
+                document.getElementById('btn-slow').classList.remove('btn-selected');
+                document.getElementById('btn-fast').classList.remove('btn-selected');
+                btn.classList.add('btn-selected');
+                
+                // สั่น 1 ที
+                if(navigator.vibrate) navigator.vibrate(50);
+            }
+        }
+
+        window.sendComment = () => {
+            const text = document.getElementById('s-comment').value.trim();
+            if (!text) return alert("พิมพ์ข้อความก่อนส่งครับ");
+            if (!window.studentSessionData) return;
+            const { teacherId, classId, sessionId } = window.studentSessionData;
+            push(ref(db, `users/${teacherId}/classes/${classId}/sessions/${sessionId}/comments`), { text: text, timestamp: Date.now() });
+            document.getElementById('s-comment').value = ''; 
+            alert("ส่งแล้ว!");
+        }
+    </script>
+</body>
+</html>
